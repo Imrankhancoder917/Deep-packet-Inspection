@@ -1,0 +1,103 @@
+version: '3.9'
+
+services:
+  # DPI Engine - Live Capture Mode
+  dpi-engine-live:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dpi-engine-live
+    environment:
+      DPI_MODE: live
+      DPI_INTERFACE: eth0
+      DPI_PACKET_FILTER: "tcp port 443"
+      DPI_THREADS: 4
+      DPI_RULES_FILE: /app/config/rules/default_rules.txt
+      SERVER_PORT: 8080
+      LOGGING_LEVEL_ROOT: INFO
+      LOGGING_FILE_NAME: /app/logs/dpi-engine.log
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./logs:/app/logs
+      - ./config/rules:/app/config/rules:ro
+    network_mode: host  # Required for live packet capture
+    cap_add:
+      - NET_ADMIN  # Required for packet capture
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/metrics/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # DPI Engine - PCAP File Mode
+  dpi-engine-pcap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dpi-engine-pcap
+    environment:
+      DPI_MODE: pcap
+      DPI_INPUT_FILE: /data/input.pcap
+      DPI_OUTPUT_FILE: /data/output.pcap
+      DPI_THREADS: 4
+      DPI_RULES_FILE: /app/config/rules/default_rules.txt
+      SERVER_PORT: 8081
+      LOGGING_LEVEL_ROOT: INFO
+      LOGGING_FILE_NAME: /app/logs/dpi-engine.log
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./logs:/app/logs
+      - ./config/rules:/app/config/rules:ro
+      - ./data:/data:rw
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/api/metrics/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Prometheus - Metrics collection (optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: dpi-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    ports:
+      - "9090:9090"
+    depends_on:
+      - dpi-engine-live
+    restart: unless-stopped
+
+  # Grafana - Dashboard visualization (optional)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: dpi-grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  default:
+    name: dpi-network
+    driver: bridge

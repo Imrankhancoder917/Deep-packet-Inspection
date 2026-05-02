@@ -1,0 +1,31 @@
+# Default DPI Rules
+# Format: rule_type field operator value [action]
+# Examples:
+#   domain youtube.com block
+#   domain tiktok.com block
+#   domain instagram.com block
+#   port 443 allow
+#   port 80 allow
+
+# Blocking rules - Content-based
+domain youtube.com block
+domain tiktok.com block
+domain instagram.com block
+domain facebook.com block
+domain netflix.com block
+
+# Blocking rules - IP-based (example)
+# ip 192.168.1.100 block
+
+# Blocking rules - Port-based (example)
+# port 8080 block
+
+# Allow rules (default action is allow)
+port 80 allow
+port 443 allow
+port 22 allow
+port 53 allow
+
+# Pattern matching examples (for future enhancement)
+# pattern "BitTorrent" "payload" block
+# pattern "IRC" "payload" block
